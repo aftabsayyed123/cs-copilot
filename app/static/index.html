@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Copilot</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --accent:#2b59c3; --warn:#b54708; --bad:#b42318; --good:#067647; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:10px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header b { font-size:15px; }
+  #who { color:var(--muted); }
+  main { display:grid; grid-template-columns:320px 1fr; gap:16px; padding:16px; max-width:1300px; margin:auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  #login { max-width:360px; margin:80px auto; }
+  input, textarea, select, button { font:inherit; }
+  input, textarea, select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin:4px 0 10px; }
+  textarea { min-height:170px; resize:vertical; }
+  button { padding:8px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .ticket { padding:10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+  .ticket:hover, .ticket.active { background:#eef2fb; border-color:#c9d6f2; }
+  .ticket .sub { color:var(--muted); font-size:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .chip { font-size:12px; padding:2px 8px; border-radius:999px; background:#eef2f6; }
+  .chip.high, .chip.very_negative { background:#fee4e2; color:var(--bad); }
+  .chip.medium, .chip.negative { background:#fef0c7; color:var(--warn); }
+  .msg { padding:8px 10px; border-radius:8px; margin:6px 0; white-space:pre-wrap; }
+  .msg.customer { background:#f2f4f7; }
+  .msg.agent { background:#ecfdf3; }
+  .action { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .role { font-size:11px; color:var(--muted); white-space:nowrap; }
+  .problems { color:var(--bad); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .muted { color:var(--muted); }
+  h3 { margin:14px 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width: 900px) { main, .grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <h2>Support Copilot</h2>
+  <label>Tenant <input id="tenant" value="acme" autocomplete="organization"></label>
+  <label>Email <input id="email" value="agent@acme.test" autocomplete="username"></label>
+  <label>Password <input id="password" type="password" autocomplete="current-password"></label>
+  <button id="loginBtn">Sign in</button>
+  <p id="loginError" class="problems"></p>
+</div>
+
+<div id="app" hidden>
+  <header><b>Support Copilot</b><span id="who"></span></header>
+  <main>
+    <section class="card"><h3>Tickets</h3><div id="list"></div></section>
+    <section id="detail" class="card"><p class="muted">Pick a ticket.</p></section>
+  </main>
+</div>
+
+<script>
+// Security notes: the token lives only in memory (not localStorage) so an injected script can't read it later,
+// and every piece of server text is shown with textContent, never innerHTML (no XSS from customer messages).
+let token = null, current = null;
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v; else if (k.startsWith("on")) node.addEventListener(k.slice(2), v); else node.setAttribute(k, v);
+  }
+  for (const child of children) node.append(child instanceof Node ? child : document.createTextNode(child ?? ""));
+  return node;
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+  if (response.status === 401) { location.reload(); throw new Error("Session expired"); }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+  return body;
+}
+
+$("loginBtn").onclick = async () => {
+  $("loginError").textContent = "";
+  const response = await fetch("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tenant: $("tenant").value, email: $("email").value, password: $("password").value }) });
+  const body = await response.json();
+  if (!response.ok) { $("loginError").textContent = body.detail || "Sign-in failed"; return; }
+  token = body.access_token;
+  $("who").textContent = `${$("email").value} · ${body.role} · ${body.tenant}`;
+  $("login").hidden = true; $("app").hidden = false;
+  loadList();
+};
+
+async function loadList() {
+  const { tickets } = await api("/tickets");
+  $("list").replaceChildren(...tickets.map(t => el("div", { class: "ticket" + (t.id === current ? " active" : ""), onclick: () => openTicket(t.id) },
+    el("div", {}, t.subject),
+    el("div", { class: "sub" }, `${t.customer} · ${t.plan} · ${t.source}`),
+    el("div", { class: "chips" }, ...[t.intent, t.sentiment, t.urgency && `urgency ${t.urgency}`].filter(Boolean).map(c => el("span", { class: "chip " + (c.split(" ").pop()) }, c))))));
+}
+
+async function openTicket(id) {
+  current = id;
+  loadList();
+  const t = await api(`/tickets/${id}`);
+  const a = t.analysis;
+  const left = el("div", {},
+    el("h2", {}, t.subject),
+    el("div", { class: "muted" }, `${t.customer.name} <${t.customer.email}> · plan ${t.customer.plan} · value ${t.customer.lifetime_value} · ${t.customer.open_complaints_90d} complaints in 90 days` + (t.order_value != null ? ` · order ${t.order_value}` : "")),
+    el("h3", {}, "Conversation"),
+    ...t.messages.map(m => el("div", { class: "msg " + m.author }, `${m.author}: ${m.body}`)),
+    el("div", { class: "row" }, el("button", { onclick: () => analyse(id) }, a ? "Re-analyse" : "Analyse"), el("span", { id: "jobStatus", class: "muted" })));
+
+  const right = el("div", {});
+  if (a) {
+    const i = a.insight;
+    right.append(
+      el("h3", {}, "Insight"),
+      el("p", {}, i.summary),
+      el("div", { class: "chips" }, ...[i.intent, i.sentiment, `urgency ${i.urgency}`, `churn ${i.churn_risk}`, i.flagged ? "FLAGGED" : null, i.pii_masked ? `${i.pii_masked} PII masked` : null]
+        .filter(Boolean).map(c => el("span", { class: "chip " + c.split(" ").pop() }, c))),
+      el("h3", {}, "Next best actions"),
+      ...a.actions.map(x => el("div", { class: "action" }, el("div", {}, el("b", {}, x.label), el("div", { class: "muted" }, x.reason)), el("span", { class: "role" }, `needs ${x.requires_role}`))));
+    if (a.draft) {
+      const select = el("select", { id: "actionType" }, ...a.actions.map(x => el("option", { value: x.type }, x.label)));
+      select.value = "send_reply";
+      right.append(
+        el("h3", {}, "Draft reply"),
+        el("textarea", { id: "draft" }),
+        el("div", { id: "problems", class: "problems" }),
+        ...(a.draft.cited || []).map(c => el("div", { class: "muted" }, `Source: ${c.title}`)),
+        el("label", {}, "Action taken", select),
+        el("div", { class: "row" },
+          el("button", { class: "secondary", onclick: () => streamDraft(id) }, "Regenerate (live)"),
+          el("button", { onclick: () => send(id) }, "Send reply"),
+          el("span", { id: "sendStatus", class: "muted" })));
+    } else {
+      right.append(el("p", { class: "problems" }, "No AI draft for this ticket. Write the reply manually."));
+    }
+  } else {
+    right.append(el("p", { class: "muted" }, "Not analysed yet."));
+  }
+  $("detail").replaceChildren(el("div", { class: "grid2" }, left, right));
+  if (a && a.draft) { $("draft").value = a.draft.body; showProblems(a.draft.problems); }
+}
+
+function showProblems(problems) {
+  $("problems").replaceChildren(...(problems || []).map(p => el("div", {}, "⚠ " + p)));
+}
+
+async function analyse(id) {
+  const job = await api(`/tickets/${id}/analyze`, { method: "POST" });
+  for (let i = 0; i < 60; i++) {
+    const s = await api(`/jobs/${job.job_id}`);
+    $("jobStatus").textContent = `Job ${s.status}…`;
+    if (s.status === "done") return openTicket(id);
+    if (s.status === "failed") { $("jobStatus").textContent = `Failed: ${s.error}`; return; }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
+
+async function streamDraft(id) {
+  // EventSource can't send an Authorization header, so read the SSE stream with fetch.
+  $("draft").value = ""; showProblems([]);
+  const response = await fetch(`/tickets/${id}/draft/stream`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!response.ok) { showProblems([(await response.json()).detail]); return; }
+  const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n"); buffer = events.pop();
+    for (const event of events) {
+      const data = JSON.parse(event.split("data: ")[1]);
+      if (event.startsWith("event: done")) { $("draft").value = data.text; showProblems(data.problems); }
+      else $("draft").value += data.delta;
+    }
+  }
+}
+
+async function send(id) {
+  try {
+    const r = await api(`/tickets/${id}/reply`, { method: "POST", body: JSON.stringify({ body: $("draft").value, action_type: $("actionType").value }) });
+    $("sendStatus").textContent = r.synced === false ? "Saved (sync to helpdesk failed, will retry)" : "Sent ✓";
+    openTicket(id);
+  } catch (e) { $("sendStatus").textContent = e.message; }
+}
+</script>
+</body>
+</html>
