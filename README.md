@@ -2,6 +2,8 @@
 
 An AI assistant for support agents. It reads a ticket conversation, **masks personal data**, extracts structured **insight** (intent, sentiment, urgency, churn risk), decides the **next best actions** with plain business rules, and drafts a **grounded reply** that the agent reviews and sends. It's multi-tenant with role-based access, audit logging, a Redis job queue, streaming drafts and Zendesk / ServiceNow connectors.
 
+**▶ [Watch the 1:24 demo video](docs/video/copilot_demo.mp4)**: recorded on real runs, with captions.
+
 ![Agent-assist UI](docs/ui.png)
 
 ## Architecture
