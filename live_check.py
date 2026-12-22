@@ -56,7 +56,7 @@ CASES = [
     ("globex", "Sam Patel", "premium", 1800, 0, "Office internet down", None,
      "Our office internet has been down since 9am, 15 people can't work. This is costing us money every hour. URGENT.",
      {"intent": {"technical"}, "urgency": {"high"}, "sentiment": NEGATIVE, "first_action": {"escalate"},
-      "article": "Network outage"}),
+      "article": "Network outage", "draft_must": ["status page"]}),
 ]
 
 
@@ -78,6 +78,9 @@ def check(expect: dict, analysis) -> list[str]:
     if "flagged" in expect and insight.get("flagged") != expect["flagged"]:
         misses.append("injection not flagged")
     body = (analysis.draft or {}).get("body", "").lower()
+    for phrase in expect.get("draft_must", []):
+        if analysis.draft and phrase not in body:
+            misses.append(f"draft does not mention '{phrase}'")
     for phrase in expect.get("draft_must_not", []):
         if phrase in body:
             misses.append(f"draft says '{phrase}'")

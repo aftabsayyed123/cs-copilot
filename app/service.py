@@ -53,7 +53,8 @@ def analyze_ticket(session: Session, tenant_id: str, ticket_id: int, refund_auto
     draft = None
     if not flagged:
         primary = actions[0]
-        reply = draft_reply(masked, insight.model_dump(), article_dicts, primary)
+        others = [a for a in actions[1:] if a["type"] != "send_reply" and a["requires_role"] == "agent"]
+        reply = draft_reply(masked, insight.model_dump(), article_dicts, primary, others)
         if reply is None:
             draft = {"body": "", "problems": ["The AI draft was unusable; write the reply by hand"], "cited": []}
         else:
