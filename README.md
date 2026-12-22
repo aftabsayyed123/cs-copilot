@@ -52,6 +52,14 @@ open http://127.0.0.1:8002/ui            # sign in as agent@acme.test / supervis
 
 Without `OPENAI_API_KEY` (or with `LLM_MODE=fake`) the AI steps use deterministic rules from `app/fake_llm.py`, so everything runs for free.
 
+## Try your own messages
+
+```bash
+python ask.py          # type any customer message → insight, next actions, draft (no Docker needed)
+```
+`:plan vip`, `:order 240`, `:tenant globex` change the customer context; `:new` starts a new ticket; typing again
+continues the same conversation. In the web UI, **+ New ticket** creates and analyses a ticket from what you type.
+
 ## API
 
 | Method | Path | Role |
