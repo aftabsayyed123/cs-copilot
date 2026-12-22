@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.fake_llm import fake_insight
 from app.llm import get_client, llm_mode, model_name
+from app.usage import record
 
 Intent = Literal["refund", "delivery", "billing", "technical", "cancellation", "complaint", "account", "other"]
 
@@ -50,4 +51,5 @@ def extract_insight(masked_conversation: str) -> Insight | None:
         messages=[{"role": "system", "content": INSIGHT_PROMPT},
                   {"role": "user", "content": f"<conversation>\n{masked_conversation}\n</conversation>"}],
     )
+    record(response, model_name())
     return parse_insight(response.choices[0].message.content)

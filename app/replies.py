@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.fake_llm import fake_reply, fake_stream
 from app.llm import get_client, llm_mode, model_name
+from app.usage import record
 
 REPLY_PROMPT = """You draft a reply for a customer-support agent to review. The agent will edit and send it.
 Rules:
@@ -34,6 +35,7 @@ def draft_reply(masked: str, insight: dict, articles: list[dict], primary: dict)
     response = get_client().chat.completions.create(
         model=model_name(), temperature=0.3, response_format={"type": "json_object"},
         messages=build_messages(masked, insight, articles, primary))
+    record(response, model_name())
     try:
         return ReplyDraft.model_validate(json.loads(response.choices[0].message.content or ""))
     except (json.JSONDecodeError, ValidationError):
