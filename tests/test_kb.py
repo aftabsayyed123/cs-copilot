@@ -17,3 +17,6 @@ def test_search_ranks_and_stays_inside_the_tenant(tmp_path):
         results = search_articles(session, "a", "I want a refund for my order")
         assert [r.title for r in results] == ["Refund policy"]
         assert search_articles(session, "a", "quantum physics") == []
+        session.add(Article(tenant_id="a", title="Network outage", body="During a network outage check the status page."))
+        session.commit()
+        assert search_articles(session, "a", "our office internet is down")[0].title == "Network outage"

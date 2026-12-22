@@ -31,6 +31,8 @@ def check_reply(body: str, allowed_article_ids: set[int], cited_ids: list[int], 
     stray = set(re.findall(r"\[[A-Z]+_\d+\]", body)) - known_placeholders
     if stray:
         problems.append(f"Uses unknown placeholders: {sorted(stray)}")
+    if "hold on" in lower or "one moment" in lower:
+        problems.append("Sounds like live chat; this is an email reply")
     if "http://" in lower or "https://" in lower:
         problems.append("Contains a link")
     if len(body.split()) > 180:

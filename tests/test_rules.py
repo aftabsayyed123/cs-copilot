@@ -85,3 +85,29 @@ def test_insight_parsing_is_strict():
     assert parse_insight('{"summary": "s", "intent": "refund", "sentiment": "negative", "urgency": "low", "churn_risk": "low"}')
     assert parse_insight('{"summary": "s", "intent": "pizza", "sentiment": "negative", "urgency": "low", "churn_risk": "low"}') is None
     assert parse_insight("nope") is None
+
+
+def test_resolved_issue_just_closes():
+    actions = next_best_actions(insight(intent="refund", sentiment="positive", issue_resolved=True),
+                                customer(plan="vip"), Ticket(), 100, False, False)
+    assert types(actions) == ["close_ticket", "send_reply"]
+
+
+def test_replacement_beats_refund():
+    actions = next_best_actions(insight(intent="delivery", requested_remedy="replacement", urgency="high"),
+                                customer(), Ticket(order_value=50), 100, False, False)
+    assert types(actions)[0] == "arrange_replacement" and "deadline" in actions[0]["reason"]
+
+
+def test_subscription_charge_needs_no_order_number():
+    actions = next_best_actions(insight(intent="refund", topic="subscription"), customer(), Ticket(), 100, False, False)
+    assert types(actions)[0] == "check_billing"
+
+
+def test_delivered_late_gets_goodwill_not_tracking():
+    assert types(next_best_actions(insight(intent="delivery", order_delivered=True), customer(), Ticket(), 100, False, False))[0] == "goodwill_gesture"
+    assert types(next_best_actions(insight(intent="delivery", order_delivered=False), customer(), Ticket(), 100, False, False))[0] == "check_shipment"
+
+
+def test_live_chat_phrases_are_flagged():
+    assert any("live chat" in p for p in check_reply("Please hold on while I check.", set(), [], set()))

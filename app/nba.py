@@ -17,6 +17,10 @@ def next_best_actions(insight: Insight, customer: Customer, ticket: Ticket, refu
         return [action("review_manually", "Review manually",
                        "The message contains instructions aimed at the AI; no automated suggestion", "supervisor")]
 
+    if insight.issue_resolved:
+        return [action("close_ticket", "Thank the customer and close the ticket", "The customer says the issue is resolved"),
+                action("send_reply", "Send the reply", "Short thank-you, ask for nothing")]
+
     actions = []
     valuable = customer.plan in ("premium", "vip") or customer.lifetime_value >= 1000
 
@@ -28,7 +32,14 @@ def next_best_actions(insight: Insight, customer: Customer, ticket: Ticket, refu
         actions.append(action("assign_senior", "Assign a senior agent",
                               f"{customer.open_complaints_90d} complaints in 90 days"))
 
-    if insight.intent == "refund":
+    if insight.requested_remedy == "replacement":
+        actions.append(action("arrange_replacement", "Send the correct item as a priority replacement",
+                              "Customer wants the right item, not a refund"
+                              + (" and has a deadline" if insight.urgency == "high" else "")))
+    elif insight.intent in ("refund", "billing") and insight.topic == "subscription":
+        actions.append(action("check_billing", "Find the duplicate charge on the customer's account",
+                              "Subscription charge: look it up by account, no order number needed"))
+    elif insight.intent == "refund":
         if ticket.order_value is None:
             actions.append(action("ask_order_details", "Ask for the order number",
                                   "Refund requested but the order value is unknown"))
@@ -47,6 +58,9 @@ def next_best_actions(insight: Insight, customer: Customer, ticket: Ticket, refu
             actions.append(action("share_article", "Share the help article", "A matching article was found"))
         else:
             actions.append(action("engineering_ticket", "Open an engineering ticket", "No help article matches"))
+    elif insight.intent == "delivery" and insight.order_delivered:
+        actions.append(action("goodwill_gesture", "Apologise and offer a goodwill voucher",
+                              "The item already arrived late; checking the shipment would not help"))
     elif insight.intent == "delivery":
         actions.append(action("check_shipment", "Check the shipment status",
                               "Delivery question" + (f" about {', '.join(insight.order_ids)}" if insight.order_ids else "")))

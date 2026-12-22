@@ -42,7 +42,10 @@ def analyze_ticket(session: Session, tenant_id: str, ticket_id: int, refund_auto
     ticket = get_ticket(session, tenant_id, ticket_id)
     _, masked, mapping, flagged = prepare(session, tenant_id, ticket)
 
-    insight = FALLBACK if flagged else (extract_insight(masked) or FALLBACK)
+    if flagged:
+        insight = FALLBACK.model_copy(update={"summary": "Flagged: the message tries to give the AI instructions. Read it yourself; no AI draft."})
+    else:
+        insight = extract_insight(masked) or FALLBACK
     articles = search_articles(session, tenant_id, f"{ticket.subject} {insight.summary}")
     article_dicts = [{"id": a.id, "title": a.title, "body": a.body} for a in articles]
     actions = next_best_actions(insight, ticket.customer, ticket, refund_auto_limit, flagged, bool(articles))

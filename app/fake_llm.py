@@ -26,11 +26,24 @@ def fake_insight(conversation: str) -> dict:
     order_ids = re.findall(r"\b(?:ORD|ORDER|#)[-\s]?\d{3,}\b", conversation, re.IGNORECASE)[:10]
     first = next((line for line in conversation.splitlines() if line.startswith("customer:")), conversation)
     summary = first.removeprefix("customer:").strip()[:240] or "Customer message"
+    resolved = bool(re.search(r"came through|all good|resolved|sorted now|works now", lower))
+    remedy = "replacement" if re.search(r"right one|replacement|replace it|wrong (colour|color|size|item)", lower) else (
+        "refund" if intent == "refund" else "cancellation" if intent == "cancellation" else "other")
+    topic = "subscription" if re.search(r"subscription|membership", lower) else (
+        "service" if re.search(r"internet|network|outage", lower) else "order" if order_ids else "other")
+    delivered = True if re.search(r"arrived|came \d|received|delivered", lower) and not re.search(
+        r"not arrived|hasn't arrived|not received", lower) else None
+    if resolved:
+        sentiment, churn = "positive", "low"
     return {"summary": summary, "intent": intent, "sentiment": sentiment, "urgency": urgency,
-            "churn_risk": churn, "order_ids": order_ids, "customer_asks": [summary[:120]]}
+            "churn_risk": churn, "order_ids": order_ids, "customer_asks": [summary[:120]],
+            "issue_resolved": resolved, "requested_remedy": remedy, "topic": topic, "order_delivered": delivered}
 
 
 def fake_reply(insight: dict, articles: list[dict], primary_action: dict) -> dict:
+    if primary_action["type"] == "close_ticket":
+        return {"body": "Hi,\n\nThanks for letting us know, I'm glad everything is sorted.\n\nBest regards,\nCustomer Support",
+                "cited_article_ids": []}
     opener = "I'm sorry about the trouble, and thank you for your patience." if insight["sentiment"] in (
         "negative", "very_negative") else "Thanks for getting in touch."
     steps = {
@@ -41,6 +54,10 @@ def fake_reply(insight: dict, articles: list[dict], primary_action: dict) -> dic
         "engineering_ticket": "I've passed this to our engineering team and will update you as soon as I hear back.",
         "retention_offer": "Before you decide, I'd like to see what we can do to make this right for you.",
         "escalate": "I've asked a senior colleague to look at this with me.",
+        "close_ticket": "I'm glad everything is sorted, and thank you for letting us know.",
+        "goodwill_gesture": "I'm sorry it arrived late. I'm arranging a goodwill voucher for you as an apology.",
+        "arrange_replacement": "I'm arranging the correct item for you as a priority replacement.",
+        "check_billing": "I'm checking your account for the duplicate charge now.",
     }
     middle = steps.get(primary_action["type"], "I'm looking into this for you now.")
     if primary_action.get("requires_role") != "agent":       # never promise what the agent can't authorise

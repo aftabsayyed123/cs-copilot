@@ -19,6 +19,10 @@ class Insight(BaseModel):
     churn_risk: Literal["low", "medium", "high"]
     order_ids: list[str] = Field(default_factory=list, max_length=10)
     customer_asks: list[str] = Field(default_factory=list, max_length=5)
+    issue_resolved: bool = False               # customer says it's already sorted
+    requested_remedy: Literal["refund", "replacement", "cancellation", "fix", "information", "none", "other"] = "other"
+    topic: Literal["order", "subscription", "account", "service", "other"] = "other"
+    order_delivered: bool | None = None        # True = the item has already arrived
 
 
 INSIGHT_PROMPT = """You analyse customer-support conversations for a support agent.
@@ -31,9 +35,17 @@ Return ONLY a JSON object:
  "urgency": "low|medium|high",
  "churn_risk": "low|medium|high",
  "order_ids": ["<order ids exactly as written>"],
- "customer_asks": ["<each concrete thing the customer asks for>"]}
+ "customer_asks": ["<each concrete thing the customer asks for>"],
+ "issue_resolved": true|false,
+ "requested_remedy": "refund|replacement|cancellation|fix|information|none|other",
+ "topic": "order|subscription|account|service|other",
+ "order_delivered": true|false|null}
 Rules: churn_risk is high only if the customer mentions leaving, cancelling or switching provider.
-urgency is high for service outages, safety issues, or a stated deadline within 48 hours."""
+urgency is high for service outages, safety issues, or a stated deadline within a few days.
+issue_resolved is true only when the customer says the problem is already solved (e.g. "refund came through, all good").
+requested_remedy is what the customer actually wants: "I need the right one, not a refund" = replacement.
+topic is "subscription" for recurring charges or memberships, "service" for connectivity or outages.
+order_delivered is true if the item has arrived (even late or wrong), false if it has not, null if not about an order."""
 
 
 def parse_insight(raw: str | None) -> Insight | None:

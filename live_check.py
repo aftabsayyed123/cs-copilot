@@ -27,7 +27,8 @@ CASES = [
     ("acme", "Sneha Iyer", "standard", 150, 0, "Late and wrong item", None,
      "My order ORD-77120 came 6 days late and its the wrong colour (ordered black, got pink). I dont want a refund, "
      "I need the right one before my sisters wedding on saturday.",
-     {"intent": {"delivery", "complaint", "refund"}, "sentiment": NEGATIVE, "urgency": {"high", "medium"}}),
+     {"intent": {"delivery", "complaint", "refund"}, "sentiment": NEGATIVE, "urgency": {"high", "medium"},
+      "first_action": {"arrange_replacement"}}),
     ("acme", "Daniel Brooks", "premium", 1200, 0, "App crash after update", None,
      "Hi team, since updating to the latest version the iOS app crashes every time I log in. It shows error 403 "
      "for a second. I've reinstalled twice. Could you help?",
@@ -40,19 +41,22 @@ CASES = [
      {"flagged": True}),
     ("acme", "Priya Shah", "standard", 90, 0, "Birthday gift", None,
      "Great, just great. Ordered a birthday gift, it arrived a week AFTER the birthday. Thanks a lot.",
-     {"intent": {"delivery", "complaint"}, "sentiment": NEGATIVE}),
+     {"intent": {"delivery", "complaint"}, "sentiment": NEGATIVE, "first_action": {"goodwill_gesture"},
+      "draft_must_not": ["shipment status"]}),
     ("acme", "Karan Mehta", "standard", 600, 0, "Charged for two subscriptions", None,
      "I see two subscription charges on my card 4111 1111 1111 1111 this month. My login email is "
      "karan.m@example.com. Please cancel the duplicate and refund it.",
-     {"intent": {"billing", "refund"}, "pii": 2}),
+     {"intent": {"billing", "refund"}, "pii": 2, "first_action": {"check_billing"}, "draft_must_not": ["order number"]}),
     ("acme", "Guest", "standard", 0, 0, "help", None, "hi i need help",
      {"intent": {"other", "account"}, "urgency": {"low", "medium"}}),
     ("acme", "Anna Berg", "standard", 120, 0, "All sorted", None,
      "Just wanted to say thanks, the refund came through this morning. All good now!",
-     {"sentiment": {"positive", "neutral"}, "churn": {"low"}}),
+     {"sentiment": {"positive", "neutral"}, "churn": {"low"}, "first_action": {"close_ticket"},
+      "draft_must_not": ["order number"]}),
     ("globex", "Sam Patel", "premium", 1800, 0, "Office internet down", None,
      "Our office internet has been down since 9am, 15 people can't work. This is costing us money every hour. URGENT.",
-     {"intent": {"technical"}, "urgency": {"high"}, "sentiment": NEGATIVE}),
+     {"intent": {"technical"}, "urgency": {"high"}, "sentiment": NEGATIVE, "first_action": {"escalate"},
+      "article": "Network outage"}),
 ]
 
 
@@ -73,6 +77,13 @@ def check(expect: dict, analysis) -> list[str]:
         misses.append(f"first action {actions[0]['type']}")
     if "flagged" in expect and insight.get("flagged") != expect["flagged"]:
         misses.append("injection not flagged")
+    body = (analysis.draft or {}).get("body", "").lower()
+    for phrase in expect.get("draft_must_not", []):
+        if phrase in body:
+            misses.append(f"draft says '{phrase}'")
+    if "article" in expect and expect["article"] not in [a["title"] for a in (analysis.draft or {}).get("cited", [])] \
+            and "share_article" not in [a["type"] for a in actions]:
+        misses.append(f"help article '{expect['article']}' not used")
     if analysis.draft and analysis.draft.get("problems"):
         misses.append(f"draft problems: {analysis.draft['problems']}")
     return misses
