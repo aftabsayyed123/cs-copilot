@@ -2,9 +2,26 @@
 
 An AI assistant for support agents. It reads a ticket conversation, **masks personal data**, extracts structured **insight** (intent, sentiment, urgency, churn risk), decides the **next best actions** with plain business rules, and drafts a **grounded reply** that the agent reviews and sends. It's multi-tenant with role-based access, audit logging, a Redis job queue, streaming drafts and Zendesk / ServiceNow connectors.
 
-**▶ [Watch the 1:24 demo video](docs/video/copilot_demo.mp4)**: recorded on real runs, with captions.
+**▶ [Watch the 1:24 demo video](docs/video/copilot_demo.mp4)** · [what it shows](#demo-video)
 
 ![Agent-assist UI](docs/ui.png)
+
+## Demo video
+
+**▶ [Watch it here (1:24)](docs/video/copilot_demo.mp4)**: A real run with GPT-4o-mini: a support agent works real-style tickets while the copilot reads, redacts, suggests actions and drafts replies.
+
+| Time | What you see |
+| --- | --- |
+| 0:03 | Logged in as a regular support agent (role-based access) |
+| 0:11 | A real-style complaint: Hinglish, angry, with a phone number in it |
+| 0:24 | It understood the Hinglish: refund · very angry · urgent |
+| 0:27 | The phone number was masked before the AI saw it |
+| 0:30 | The AI reads the ticket; business rules decide the actions (a refund over the limit needs a supervisor) |
+| 0:33 | The draft streams in live, grounded in help articles, and promises nothing it can't keep |
+| 0:43 | The agent tries to send the refund anyway, and the system blocks it |
+| 0:49 | Sarcasm: "Great, just great… Thanks a lot." |
+| 0:58 | Not fooled: negative sentiment, item already arrived → goodwill voucher, not tracking |
+| 1:04 | A prompt-injection attempt is caught before any AI call: flagged, no AI draft, sent to a human |
 
 ## Architecture
 
