@@ -2,13 +2,15 @@
 
 An AI assistant for support agents. It reads a ticket conversation, **masks personal data**, extracts structured **insight** (intent, sentiment, urgency, churn risk), decides the **next best actions** with plain business rules, and drafts a **grounded reply** that the agent reviews and sends. It's multi-tenant with role-based access, audit logging, a Redis job queue, streaming drafts and Zendesk / ServiceNow connectors.
 
-**▶ [Watch the 1:24 demo video](docs/video/copilot_demo.mp4)** · [what it shows](#demo-video)
+**▶ [Watch the 1:24 demo video](#demo-video)**: it plays right here on this page
 
 ![Agent-assist UI](docs/ui.png)
 
 ## Demo video
 
-**▶ [Watch it here (1:24)](docs/video/copilot_demo.mp4)**: A real run with GPT-4o-mini: a support agent works real-style tickets while the copilot reads, redacts, suggests actions and drafts replies.
+https://github.com/user-attachments/assets/65b525c6-e1f6-49b7-94b2-121e5a900d73
+
+**What you see (1:24, [download the file](docs/video/copilot_demo.mp4)):** A real run with GPT-4o-mini: a support agent works real-style tickets while the copilot reads, redacts, suggests actions and drafts replies.
 
 | Time | What you see |
 | --- | --- |
