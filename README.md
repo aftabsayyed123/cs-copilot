@@ -63,7 +63,7 @@ https://github.com/user-attachments/assets/65b525c6-e1f6-49b7-94b2-121e5a900d73
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest -q                      # 46 tests, offline (SQLite + fake Redis + fake model)
+python -m pytest -q                      # 51 tests, offline (SQLite + fake Redis + fake model)
 
 cp .env.example .env                     # set JWT_SECRET, POSTGRES_PASSWORD, SEED_PASSWORD (+ OPENAI_API_KEY)
 docker compose up -d --build
@@ -112,7 +112,7 @@ app/
   audit.py         audit records
   connectors/      zendesk, servicenow, mock
   static/index.html   agent-assist UI (textContent only, token in memory)
-tests/             46 tests: API, tenancy, roles, PII, rules, queue, streaming, connectors
+tests/             51 tests: API, tenancy, roles, PII, rules, queue, streaming, connectors
 loadtest/          Locust
 deploy/AWS.md      ECS Fargate + RDS + ElastiCache
 ```
